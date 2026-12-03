@@ -314,24 +314,41 @@ mod tests {
 
     /// Where `cargo test` leaves the `probe_server` example.
     ///
-    /// Derived rather than handed over: there is no `CARGO_BIN_EXE_` for an example. Asserted,
-    /// because a missing file here has one cause — a target selection narrow enough that cargo
-    /// skipped examples — and saying so beats a spawn failure that reads like broken code.
+    /// Searched rather than handed over: there is no `CARGO_BIN_EXE_` for an example, and the
+    /// directory a test binary sits in is not a stable fact (see the body). Asserted, because a
+    /// missing file here has one cause — a target selection narrow enough that cargo skipped
+    /// examples — and saying so beats a spawn failure that reads like broken code.
     fn probe_server() -> String {
+        let name = format!("probe_server{}", std::env::consts::EXE_SUFFIX);
         let mut directory = std::env::current_exe().expect("the test binary knows its own path");
         directory.pop();
-        if directory.ends_with("deps") {
-            directory.pop();
+        // **Searched, not derived.** `cargo test` puts a test binary in `target/<profile>/deps/`, and
+        // then `examples/` sits beside it. Cargo 1.100 also builds the same binary under
+        // `target/<profile>/build/<package>-<hash>/out/`, where the directory holding it is four
+        // levels below the profile directory, so the layout is not something to assume. The rule that
+        // holds for both is: walk up from the binary and look for `examples/` beside each ancestor.
+        // Measured 2026-12-03: a crate with no build script reports `Running unittests ...
+        // (target/debug/build/<crate>/<hash>/out/<name>-<hash>)`.
+        let mut searched = Vec::new();
+        for ancestor in directory.ancestors().take(8) {
+            let path = ancestor.join("examples").join(&name);
+            if path.is_file() {
+                return path
+                    .into_os_string()
+                    .into_string()
+                    .expect("a path cargo produced is UTF-8");
+            }
+            searched.push(path);
         }
-        let path = directory
-            .join("examples")
-            .join(format!("probe_server{}", std::env::consts::EXE_SUFFIX));
-        assert!(
-            path.is_file(),
-            "the `probe_server` example is not at {}; `cargo test -p zyris-mcp` builds it",
-            path.display()
-        );
-        path.into_os_string().into_string().expect("a path cargo produced is UTF-8")
+        panic!(
+            "the `probe_server` example is not under {}. `cargo test` builds examples; a narrower \
+             selection such as `cargo test --test <name>` does not. `cargo test -p zyris-mcp` builds it",
+            searched
+                .iter()
+                .map(|path| path.display().to_string())
+                .collect::<Vec<_>>()
+                .join(", "),
+        )
     }
 
     /// The four readings [`Server::is_running`] is built on, taken here rather than trusted.

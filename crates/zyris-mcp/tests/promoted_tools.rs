@@ -4,7 +4,6 @@
 //! a real pipe. What is under test is a translation between two protocols, and a fixture standing
 //! in for either side would only ever agree with what was believed while it was written.
 
-use std::path::PathBuf;
 use std::sync::Arc;
 
 use serde_json::{Value, json};
@@ -12,28 +11,41 @@ use zyris::{ErrorCode, IncomingCall, Outgoing, Payload, ServeCapability, Seriali
 use zyris_mcp::{CAPABILITY_PREFIX, Promoted, Server};
 
 /// Where `cargo test` leaves the `probe_server` example. See `one_server.rs` for why this is
-/// derived: there is no `CARGO_BIN_EXE_` for examples, and `cargo test --test <name>` does not
-/// build them.
+/// searched: there is no `CARGO_BIN_EXE_` for examples, the test binary's directory is not a
+/// stable fact, and `cargo test --test <name>` does not build examples at all.
 fn probe_server() -> String {
+    let name = format!("probe_server{}", std::env::consts::EXE_SUFFIX);
     let mut directory = std::env::current_exe().expect("the test binary knows its own path");
     directory.pop();
-    if directory.ends_with("deps") {
-        directory.pop();
+    // **Searched, not derived.** `cargo test` puts a test binary in `target/<profile>/deps/`, and
+    // then `examples/` sits beside it. Cargo 1.100 also builds the same binary under
+    // `target/<profile>/build/<package>-<hash>/out/`, where the directory holding it is four
+    // levels below the profile directory, so the layout is not something to assume. The rule that
+    // holds for both is: walk up from the binary and look for `examples/` beside each ancestor.
+    // Measured 2026-12-03: a crate with no build script reports `Running unittests ...
+    // (target/debug/build/<crate>/<hash>/out/<name>-<hash>)`.
+    let mut searched = Vec::new();
+    for ancestor in directory.ancestors().take(8) {
+        let path = ancestor.join("examples").join(&name);
+        if path.is_file() {
+            return path
+                .into_os_string()
+                .into_string()
+                .expect("a path cargo produced is UTF-8");
+        }
+        searched.push(path);
     }
-    let path: PathBuf = directory
-        .join("examples")
-        .join(format!("probe_server{}", std::env::consts::EXE_SUFFIX));
-    assert!(
-        path.is_file(),
-        "the `probe_server` example is not at {}. `cargo test` builds examples; a narrower \
-         selection such as `cargo test --test promoted_tools` does not. Run `cargo test -p \
-         zyris-mcp`.",
-        path.display()
-    );
-    path.into_os_string()
-        .into_string()
-        .expect("a path cargo produced is UTF-8")
+    panic!(
+        "the `probe_server` example is not under {}. `cargo test` builds examples; a narrower \
+         selection such as `cargo test --test <name>` does not. Run `cargo test -p zyris-mcp`.",
+        searched
+            .iter()
+            .map(|path| path.display().to_string())
+            .collect::<Vec<_>>()
+            .join(", "),
+    )
 }
+
 
 /// Deliberately nothing like the binary, the crate or any tool name, and it contains a hyphen so
 /// that a capability name assembled with anything other than plain concatenation shows up.
