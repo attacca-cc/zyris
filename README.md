@@ -232,6 +232,22 @@ With the [Zyris browser extension](https://github.com/attacca-cc/zyris-browser-e
 installed in Chrome or Firefox, an agent can list tabs, open and navigate pages, read a page's
 text, and take a screenshot. The extension's README lists the tools and explains how they work.
 
+**The DevTools Protocol itself is here too**, for what those five cannot express: a trusted input
+event, the network log, evaluation in a page's own world. `cdp_targets`, `cdp_send` and
+`cdp_events`, with `cdp_attach` and `cdp_detach` when a tab should be released, send protocol
+commands and return the events they answer with. A `via` parameter says which way in:
+
+- `via: "extension"` — the default — relays one command through the extension's
+  `chrome.debugger`. Chromium-family browsers only: Firefox's extension API has no equivalent, and
+  the call says so instead of failing obscurely. The tab being driven shows the browser's own
+  "being debugged" notice until `cdp_detach`.
+- `via: "direct"` talks to a browser started with `--remote-debugging-port`. No extension is
+  involved, and **Zyris launches nothing**: a browser that is already running cannot be given a
+  debugging port from outside, so the endpoint is one that already exists — `ZYRIS_CDP_ENDPOINT`,
+  or the call's `endpoint`, or `http://127.0.0.1:9222`. This reaches every target the browser
+  lists, including ones the extension cannot, and it is the path for a browser started for
+  automation: the port answers anything else on the machine that knows it.
+
 Pressing **Link browsers** in Settings does two things, then restarts Zyris:
 
 - It registers Zyris as the native messaging host `cc.attacca.zyris` with every Chrome,
@@ -243,6 +259,8 @@ Pressing **Link browsers** in Settings does two things, then restarts Zyris:
 Some limits for now:
 
 - Only the default instance can be linked. A `--server` run cannot be.
+- The `cdp_*` tools need Chrome, Chromium, Brave or Edge. Through the extension that costs the
+  `debugger` permission, which the extension asks for when it is installed.
 - On Nix, the registered path is a store path. Press **Link browsers** again after an upgrade.
 - Flatpak and Snap browsers have not been tried. Their sandbox may stop them from starting the host.
 

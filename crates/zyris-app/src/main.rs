@@ -12,6 +12,7 @@
 
 mod bridge;
 mod browser;
+mod browser_cdp;
 mod cli;
 mod confirm;
 mod console;
