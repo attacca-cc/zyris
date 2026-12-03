@@ -13,6 +13,13 @@
 //! path and extension ID), which `clap` would refuse; and `main`'s Windows `attach_console`
 //! rebinds stdout to a console, which would cut both roles off from the pipe they talk over.
 //!
+//! **CDP comes in two ways.** These five tools are high-level on purpose; `cdp_*` speak the
+//! DevTools Protocol itself, which is the escape hatch for what a screenshot and a text scrape
+//! cannot express. `via: "extension"` (the default) relays one command through the extension's
+//! `chrome.debugger`; `via: "direct"` talks to a Chromium started with `--remote-debugging-port`,
+//! which needs no extension at all and reaches targets the extension cannot. That second path is
+//! [`crate::browser_cdp`].
+//!
 //! [`link`] is the other half: what the Settings screen's "Link browsers" button writes so the two
 //! processes get started at all.
 
@@ -32,6 +39,8 @@ use rmcp::{ServerHandler, ServiceExt as _};
 use serde_json::{Value, json};
 use tokio::io::{AsyncRead, AsyncReadExt as _, AsyncWrite, AsyncWriteExt as _, WriteHalf};
 use tokio::sync::{Mutex, oneshot};
+
+use crate::browser_cdp::Direct;
 
 /// What the host is registered under, in both browsers' native messaging manifests.
 pub const HOST_NAME: &str = "cc.attacca.zyris";
@@ -109,7 +118,12 @@ async fn host() -> anyhow::Result<()> {
 async fn mcp() -> anyhow::Result<()> {
     let bridge = Arc::new(Bridge::default());
     tokio::spawn(listen(bridge.clone()));
-    let service = Server(bridge).serve(rmcp::transport::stdio()).await?;
+    let server = Server {
+        bridge,
+        // The direct path opens nothing until a `cdp_*` call asks for it.
+        direct: Arc::new(Direct::default()),
+    };
+    let service = server.serve(rmcp::transport::stdio()).await?;
     service.waiting().await?;
     Ok(())
 }
@@ -228,6 +242,15 @@ async fn write_frame(writer: &mut (impl AsyncWrite + Unpin + ?Sized), value: &Va
 /// The tools, each one named after the extension method it calls.
 fn tools() -> Vec<Tool> {
     let tab_id = json!({ "type": "integer", "description": "A tab id from tabs_list. Defaults to the active tab." });
+    let via = json!({
+        "type": "string",
+        "enum": ["extension", "direct"],
+        "description": "Which way to reach the browser. `extension` (the default) relays through the installed Zyris extension and the tab a person is using; `direct` talks to a Chromium started with --remote-debugging-port, which needs no extension."
+    });
+    let target_id = json!({ "type": "string", "description": "A target id from cdp_targets with via=direct. Defaults to the first page target." });
+    let cdp_method = json!({ "type": "string", "description": "A method of the DevTools Protocol, such as \"Runtime.evaluate\" or \"Network.enable\"." });
+    let cdp_params = json!({ "type": "object", "description": "That method's parameters, as the DevTools Protocol defines them." });
+    let endpoint = json!({ "type": "string", "description": "The DevTools HTTP address, such as http://127.0.0.1:9222. Defaults to $ZYRIS_CDP_ENDPOINT, then 9222." });
     let url = json!({ "type": "string", "description": "The address to load." });
     let schema = |properties: Value, required: &[&str]| {
         let Value::Object(object) =
@@ -243,10 +266,59 @@ fn tools() -> Vec<Tool> {
         Tool::new("tab_navigate", "Load an address in an existing tab.", schema(json!({ "tabId": tab_id, "url": url }), &["url"])),
         Tool::new("page_text", "The visible text of a tab's page.", schema(json!({ "tabId": tab_id }), &[])),
         Tool::new("screenshot", "A PNG of what a tab shows on screen. Brings the tab to the front.", schema(json!({ "tabId": tab_id }), &[])),
+        Tool::new(
+            "cdp_targets",
+            "Everything the DevTools Protocol can be driven through: every tab in the extension path, or every target a debugging endpoint lists (with the endpoint that answered).",
+            schema(json!({ "via": via, "endpoint": endpoint }), &[]),
+        ),
+        Tool::new(
+            "cdp_attach",
+            "Attaches to a tab so DevTools Protocol commands can be sent to it. Extension path only; cdp_send attaches on demand anyway.",
+            schema(json!({ "tabId": tab_id }), &[]),
+        ),
+        Tool::new(
+            "cdp_detach",
+            "Detaches from a tab, which is what makes the browser's own \"being debugged\" notice go away. Extension path only.",
+            schema(json!({ "tabId": tab_id }), &[]),
+        ),
+        Tool::new(
+            "cdp_send",
+            "Sends one DevTools Protocol command and returns its result (https://chromedevtools.github.io/devtools-protocol/). Enables nothing on its own: a domain whose events you want must be enabled first, with this same tool.",
+            schema(
+                json!({
+                    "via": via,
+                    "tabId": tab_id,
+                    "targetId": target_id,
+                    "endpoint": endpoint,
+                    "method": cdp_method,
+                    "params": cdp_params,
+                }),
+                &["method"],
+            ),
+        ),
+        Tool::new(
+            "cdp_events",
+            "The protocol events that arrived since the last call, oldest first. Drains them unless clear is false. Events arrive only after the domain that emits them was enabled.",
+            schema(
+                json!({
+                    "via": via,
+                    "tabId": tab_id,
+                    "targetId": target_id,
+                    "endpoint": endpoint,
+                    "limit": json!({ "type": "integer", "description": "Most events to return. Defaults to 200." }),
+                    "clear": json!({ "type": "boolean", "description": "Whether to remove what is returned. Defaults to true." }),
+                }),
+                &[],
+            ),
+        ),
     ]
 }
 
-struct Server(Arc<Bridge>);
+struct Server {
+    bridge: Arc<Bridge>,
+    /// The direct path, which holds its own connections and answers no other tool.
+    direct: Arc<Direct>,
+}
 
 impl ServerHandler for Server {
     fn get_info(&self) -> ServerInfo {
@@ -267,17 +339,37 @@ impl ServerHandler for Server {
         request: CallToolRequestParams,
         _context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
-        let params = Value::Object(request.arguments.unwrap_or_default());
+        let mut params = Value::Object(request.arguments.unwrap_or_default());
+        // `via: "direct"` is the one thing this process answers itself: the rest goes to the
+        // extension, and `via` is removed first so it sees exactly the parameters it documents.
+        let direct = params.get("via").and_then(Value::as_str) == Some("direct");
+        let result = if direct && request.name.starts_with("cdp_") {
+            match self.direct.call(&request.name, &params).await {
+                Err(error) => CallToolResult::error(vec![ContentBlock::text(error)]),
+                Ok(value) => CallToolResult::success(vec![ContentBlock::text(value.to_string())]),
+            }
+        } else {
+            if let Some(object) = params.as_object_mut() {
+                object.remove("via");
+            }
+            self.answer(&request.name, params).await
+        };
+        Ok(result.into())
+    }
+}
+
+impl Server {
+    /// Hand one call to the extension and turn its answer into an MCP result.
+    async fn answer(&self, name: &str, params: Value) -> CallToolResult {
         // A failure the browser reported is the tool's answer, not a protocol error.
-        let result = match self.0.call(&request.name, params).await {
+        match self.bridge.call(name, params).await {
             Err(error) => CallToolResult::error(vec![ContentBlock::text(error)]),
-            Ok(mut value) if request.name == "screenshot" => {
+            Ok(mut value) if name == "screenshot" => {
                 let png = value["png"].take();
                 CallToolResult::success(vec![ContentBlock::image(png.as_str().unwrap_or_default(), "image/png")])
             }
             Ok(value) => CallToolResult::success(vec![ContentBlock::text(value.to_string())]),
-        };
-        Ok(result.into())
+        }
     }
 }
 

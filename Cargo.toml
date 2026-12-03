@@ -140,6 +140,13 @@ tauri-plugin-single-instance = "2.4.4"
 tempfile = "3.24.0"
 time = { version = "0.3.44", features = ["formatting"] }
 tokio = "1.53.1"
+# The direct CDP path's WebSocket client (`crates/zyris-app/src/browser_cdp.rs`). **`connect` and
+# `handshake` only**: those two are the crate's default set, and a TLS feature here would build a
+# second TLS stack for an address that is always loopback and always `ws://`.
+tokio-tungstenite = { version = "0.30.0", default-features = false, features = [
+    "connect",
+    "handshake",
+] }
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 # NFKD. **Not a convenience and not only about Korean**: every precomposed Hangul syllable and

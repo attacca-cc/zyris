@@ -34,6 +34,12 @@ tauri = { workspace = true }
 # deadline fires. `signal` is headless's shutdown, `rt-multi-thread` the runtime `main` builds.
 # `net`, `io-std` and `io-util` are the browser bridge's socket and stdio.
 tokio = { workspace = true, features = ["rt-multi-thread", "signal", "sync", "time", "net", "io-std", "io-util"] }
+# The direct CDP path: `browser_cdp.rs` drives a Chromium started with `--remote-debugging-port`
+# over a WebSocket of its own. `futures-util` splits that socket into a reader and a writer; it is
+# already in the tree for the portal streams, and naming it here makes it a dependency of every
+# target rather than of the Linux one only.
+futures-util = { workspace = true }
+tokio-tungstenite = { workspace = true }
 tracing = { workspace = true }
 tracing-subscriber = { workspace = true }
 
@@ -96,7 +102,6 @@ webpki-root-certs = "1"
 # The version Tauri itself builds on, for styling the title bar GTK draws.
 gtk = "0.18"
 ashpd = { workspace = true }
-futures-util = { workspace = true }
 
 # `setsid`, and nothing else in it: `zyris up` starts a node in a session of its own so that it
 # outlives the shell — and the SSH connection — it was started from, and `std::process` has no way
