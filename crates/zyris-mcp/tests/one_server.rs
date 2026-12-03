@@ -5,7 +5,6 @@
 //! question these tests answer is whether this crate and a server agree, and a stub only agrees
 //! with whatever was believed when it was written.
 
-use std::path::PathBuf;
 use std::time::Duration;
 
 use rmcp::service::ServiceError;
@@ -14,31 +13,45 @@ use zyris_mcp::{STARTUP_DEADLINE, Server};
 
 /// Where `cargo test` leaves the `probe_server` example.
 ///
-/// The test binary is `target/<profile>/deps/<name>-<hash>`, and an example built alongside it is
-/// `target/<profile>/examples/<name>`. There is no `CARGO_BIN_EXE_` for examples, so this is
-/// derived rather than handed over — and asserted, because a missing file here has one cause
+/// There is no `CARGO_BIN_EXE_` for examples, and the directory a test binary sits in is not a
+/// stable fact (see the body), so this is searched rather than handed over — and asserted,
+/// because a missing file here has one cause
 /// (a target selection narrow enough that cargo skipped examples, e.g. `cargo test --test
 /// one_server`) and the assertion says so rather than letting a spawn failure imply the code is
 /// broken.
 fn probe_server() -> String {
+    let name = format!("probe_server{}", std::env::consts::EXE_SUFFIX);
     let mut directory = std::env::current_exe().expect("the test binary knows its own path");
     directory.pop();
-    if directory.ends_with("deps") {
-        directory.pop();
+    // **Searched, not derived.** `cargo test` puts a test binary in `target/<profile>/deps/`, and
+    // then `examples/` sits beside it. Cargo 1.100 also builds the same binary under
+    // `target/<profile>/build/<package>-<hash>/out/`, where the directory holding it is four
+    // levels below the profile directory, so the layout is not something to assume. The rule that
+    // holds for both is: walk up from the binary and look for `examples/` beside each ancestor.
+    // Measured 2026-12-03: a crate with no build script reports `Running unittests ...
+    // (target/debug/build/<crate>/<hash>/out/<name>-<hash>)`.
+    let mut searched = Vec::new();
+    for ancestor in directory.ancestors().take(8) {
+        let path = ancestor.join("examples").join(&name);
+        if path.is_file() {
+            return path
+                .into_os_string()
+                .into_string()
+                .expect("a path cargo produced is UTF-8");
+        }
+        searched.push(path);
     }
-    let path: PathBuf = directory
-        .join("examples")
-        .join(format!("probe_server{}", std::env::consts::EXE_SUFFIX));
-    assert!(
-        path.is_file(),
-        "the `probe_server` example is not at {}. `cargo test` builds examples; a narrower \
-         selection such as `cargo test --test one_server` does not. Run `cargo test -p zyris-mcp`.",
-        path.display()
-    );
-    path.into_os_string()
-        .into_string()
-        .expect("a path cargo produced is UTF-8")
+    panic!(
+        "the `probe_server` example is not under {}. `cargo test` builds examples; a narrower \
+         selection such as `cargo test --test <name>` does not. Run `cargo test -p zyris-mcp`.",
+        searched
+            .iter()
+            .map(|path| path.display().to_string())
+            .collect::<Vec<_>>()
+            .join(", "),
+    )
 }
+
 
 /// Deliberately nothing like the binary, the crate or the tool names: a `name()` that hardcoded
 /// any of those would still satisfy a test that asserted a plausible one.
