@@ -768,6 +768,17 @@ is not in the binary.
 sudo apt install ./Zyris_0.1.0_amd64.deb
 ```
 
+**On Linux, a window that will not come up is the graphics stack rather than Zyris.** WebKit's web
+process builds an EGL display of its own for accelerated compositing, and a machine that cannot
+give it one — no GPU at all, a driver and an EGL stack that disagree, a `.deb` repackaged against
+another distribution's libraries — gets `Could not create default EGL display: EGL_BAD_PARAMETER.
+Aborting...` in the log and a web process that dies before drawing anything: an empty window,
+while the node, the tray and every tool behind it keep working. **Zyris starts with compositing
+off for exactly that reason.** A machine that wants it back sets `WEBKIT_DISABLE_COMPOSITING_MODE=0`
+and gets it. If a window is still empty, `LIBGL_ALWAYS_SOFTWARE=1` is the next thing to try, and
+after that the machine to blame is the driver rather than this program; `zyris --headless` and
+[Lite](#lite) are complete nodes with no window to draw at all.
+
 **The Windows installer is not signed, and Windows will say so.** SmartScreen shows "Windows
 protected your PC" and puts the install button behind **More info → Run anyway**; Defender
 SmartScreen in Edge will offer to discard the download for the same reason. That is about the
