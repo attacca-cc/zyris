@@ -743,8 +743,9 @@ window taken out: `Zyris-Lite_<version>_x64-setup.exe`, `Zyris-Lite_<version>_am
 
 ```bash
 nix run github:attacca-cc/zyris
+nix run github:attacca-cc/zyris#zyris-lite   # Lite
 # or, in a NixOS configuration: nixpkgs.overlays = [ zyris.overlays.default ];
-#                                environment.systemPackages = [ pkgs.zyris ];
+#                                environment.systemPackages = [ pkgs.zyris ];  # or pkgs.zyris-lite
 ```
 
 **The macOS app is not signed or notarised yet**, so the first launch is refused: open it with

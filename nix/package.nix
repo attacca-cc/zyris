@@ -27,20 +27,28 @@
   libgbm,
   libayatana-appindicator,
   libxkbcommon,
+  libxcb,
+  libx11,
   dbus,
-  xorg,
   wayland,
   libGL,
   vulkan-loader,
+  # Lite: the tray-only build with speech and the window taken out; see "Lite" in the README.
+  # Not named `lite`, which callPackage would fill with the nixpkgs package of that name.
+  withoutSpeech ? false,
 }:
 
 stdenv.mkDerivation (finalAttrs: {
-  pname = "zyris";
+  pname = if withoutSpeech then "zyris-lite" else "zyris";
   version = "0.5.0";
 
   src = fetchurl {
-    url = "https://github.com/attacca-cc/zyris/releases/download/v${finalAttrs.version}/Zyris_${finalAttrs.version}_amd64.deb";
-    hash = "sha256-fNkrKDCGWgrinvmTDPXAXJwgiVHKhkRUof/iW66gCVg=";
+    url = "https://github.com/attacca-cc/zyris/releases/download/v${finalAttrs.version}/Zyris${lib.optionalString withoutSpeech "-Lite"}_${finalAttrs.version}_amd64.deb";
+    hash =
+      if withoutSpeech then
+        "sha256-DVjAirfdo6sEuUNq+UF9ZISK4v4DLAHD7oohd0mZp3Y="
+      else
+        "sha256-fNkrKDCGWgrinvmTDPXAXJwgiVHKhkRUof/iW66gCVg=";
   };
 
   nativeBuildInputs = [
@@ -66,8 +74,8 @@ stdenv.mkDerivation (finalAttrs: {
     libgbm
     libxkbcommon
     dbus
-    xorg.libxcb
-    xorg.libX11
+    libxcb
+    libx11
     wayland
     vulkan-loader
   ];
