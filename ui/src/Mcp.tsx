@@ -3,7 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import type { State } from "./state";
 import { ChevronDownIcon, InfoIcon, ServerIcon, TriangleAlertIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { IconTile, Mono, Note, Problem } from "@/components/IconTile";
 import { Page, PageHeader } from "@/components/PageHeader";
@@ -221,11 +221,8 @@ export function Mcp({ state }: { state: State }) {
               <ServerIcon />
             </IconTile>
             <div className="flex flex-col gap-0.5">
-              <CardTitle>No MCP servers are configured on this computer</CardTitle>
-              <CardDescription>
-                Add one to <Mono>{list.path}</Mono> and restart Zyris. An entry names the server, the
-                command to run and its arguments:
-              </CardDescription>
+              <CardTitle info={<>Add one to <Mono>{list.path}</Mono> and restart Zyris. An entry names the server, the
+                command to run and its arguments:</>}>No MCP servers are configured on this computer</CardTitle>
             </div>
           </CardHeader>
           <pre className="m-0 w-full overflow-x-auto rounded-lg border bg-inset px-4 py-3 font-mono text-xs text-heading">

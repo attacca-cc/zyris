@@ -3,7 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { KeyRoundIcon, WifiIcon, WifiOffIcon } from "lucide-react";
 import { PHONE, type State } from "./state";
 import { PhoneAccess } from "./PhoneAccess";
-import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { CopyButton, Fingerprint } from "@/components/CopyButton";
 import { IconTile, Mono, Note, Problem } from "@/components/IconTile";
 
@@ -63,10 +63,12 @@ export function Status({ state }: { state: State }) {
             {state.connected ? <WifiIcon /> : <WifiOffIcon />}
           </IconTile>
           <div className="flex flex-col gap-0.5">
-            <h2 className="m-0 text-lg font-semibold text-heading">{state.connected ? "Connected" : "Not connected"}</h2>
-            <CardDescription>
-              {state.connected ? "Your agents can reach this computer." : "Your agents cannot reach this computer right now."}
-            </CardDescription>
+            <CardTitle
+              className="text-lg"
+              info={state.connected ? "Your agents can reach this computer." : "Your agents cannot reach this computer right now."}
+            >
+              {state.connected ? "Connected" : "Not connected"}
+            </CardTitle>
           </div>
         </CardHeader>
 
@@ -108,8 +110,7 @@ export function Status({ state }: { state: State }) {
               <KeyRoundIcon />
             </IconTile>
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <CardTitle>This computer's fingerprint</CardTitle>
-              <CardDescription>Read this out when another of your machines asks you to approve this one.</CardDescription>
+              <CardTitle info="Read this out when another of your machines asks you to approve this one.">This computer's fingerprint</CardTitle>
             </div>
             {typeof fingerprint === "string" && !fingerprintProblem && (
               <CopyButton text={fingerprint} label="Copy the fingerprint" withText />

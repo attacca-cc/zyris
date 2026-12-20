@@ -7,7 +7,7 @@ import { GlobeIcon, InfoIcon, LogOutIcon, PowerIcon, TriangleAlertIcon } from "l
 import { PHONE, type State } from "./state";
 import { Status } from "./Status";
 import { Button } from "@/components/ui/button";
-import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { IconTile, Note, Problem } from "@/components/IconTile";
 import { Page, PageHeader } from "@/components/PageHeader";
@@ -192,12 +192,9 @@ export function Settings({ state }: { state: State }) {
               <LogOutIcon />
             </IconTile>
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <CardTitle>Disconnect this computer</CardTitle>
-              <CardDescription>
-                {confirmingForget
+              <CardTitle info={confirmingForget
                   ? "Zyris will remove its credential and restart, asking you to approve this computer again."
-                  : "Remove this computer's credential from this machine."}
-              </CardDescription>
+                  : "Remove this computer's credential from this machine."}>Disconnect this computer</CardTitle>
             </div>
             {confirmingForget ? (
               <div className="flex gap-2">
@@ -238,12 +235,9 @@ export function Settings({ state }: { state: State }) {
               <GlobeIcon />
             </IconTile>
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <CardTitle>Browser</CardTitle>
-              <CardDescription>
-                {browserLinked
+              <CardTitle info={browserLinked
                   ? "Linked. Agents can use your browser through the Zyris extension."
-                  : "Let agents use Chrome or Firefox through the Zyris extension. Zyris will restart."}
-              </CardDescription>
+                  : "Let agents use Chrome or Firefox through the Zyris extension. Zyris will restart."}>Browser</CardTitle>
             </div>
             <Button variant="outline" size="sm" disabled={linkingBrowser || browserLinked === null} onClick={linkBrowser}>
               {browserLinked ? "Link again" : "Link browsers"}
@@ -260,16 +254,13 @@ export function Settings({ state }: { state: State }) {
             <PowerIcon />
           </IconTile>
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <CardTitle>Start with this computer</CardTitle>
-            <CardDescription>
-              {autostart === null
+            <CardTitle info={autostart === null
                 ? "Reading whether Zyris starts with this computer."
                 : reason !== null
                   ? "Zyris cannot start itself on this computer."
                   : on
                     ? "On. Zyris starts when you sign in, and reconnects on its own."
-                    : "Off. Zyris runs only when you start it yourself."}
-            </CardDescription>
+                    : "Off. Zyris runs only when you start it yourself."}>Start with this computer</CardTitle>
           </div>
           {autostart !== null && reason === null && (
             <Switch aria-label="Start with this computer" checked={on} disabled={busy} onCheckedChange={toggle} />
@@ -331,7 +322,7 @@ export function Settings({ state }: { state: State }) {
           </IconTile>
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <CardTitle>About Zyris</CardTitle>
-            <CardDescription>{version ? `Version ${version} (build ${__ZYRIS_BUILD__})` : "Zyris"}</CardDescription>
+            <Note>{version ? `Version ${version} (build ${__ZYRIS_BUILD__})` : "Zyris"}</Note>
           </div>
         </CardHeader>
       </Card>

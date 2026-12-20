@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { SmartphoneIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { IconTile, Note, Problem } from "@/components/IconTile";
 
 type Access = { touch: boolean; screen: boolean; allFiles: boolean; installs: boolean };
@@ -49,8 +49,7 @@ export function PhoneAccess() {
           <SmartphoneIcon />
         </IconTile>
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <CardTitle>What your agent can use</CardTitle>
-          <CardDescription>Android asks you before each of these. Turn on only what you want your agent to have.</CardDescription>
+          <CardTitle info={<>Android asks you before each of these. Turn on only what you want your agent to have.</>}>What your agent can use</CardTitle>
         </div>
       </CardHeader>
       {problem ? (
