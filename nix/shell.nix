@@ -1,8 +1,9 @@
 # The development shell: `nix develop`, or direnv's `use flake`. Everything `cargo build` and
-# `pnpm tauri dev` need, with the `voice` and `aec` features included. The libraries follow
+# `pnpm tauri dev` need, with the `voice`, `aec` and `gpu` features included. The libraries follow
 # `source.nix`; the runtime bits follow what `package.nix` patches into the released binary.
 {
   lib,
+  stdenv,
   mkShell,
   rustPlatform,
 
@@ -32,13 +33,21 @@
   libGL,
   libsoup_3,
   libxkbcommon,
+  libx11,
+  libxcb,
+  libxext,
+  libxfixes,
+  libxi,
+  libxrandr,
+  libxtst,
   onnxruntime,
   openssl,
   pipewire,
+  shaderc,
+  vulkan-headers,
   vulkan-loader,
   wayland,
   webkitgtk_4_1,
-  xorg,
 }:
 
 mkShell {
@@ -58,6 +67,8 @@ mkShell {
     ninja
     # libclang for the bindgen in pipewire's, whisper.cpp's and webrtc-audio-processing's -sys crates.
     rustPlatform.bindgenHook
+    # glslc, for the Vulkan shaders of the `gpu-stt` feature.
+    shaderc.bin
   ];
 
   buildInputs = [
@@ -74,15 +85,17 @@ mkShell {
     onnxruntime
     openssl
     pipewire
+    vulkan-headers
+    vulkan-loader
     wayland
     webkitgtk_4_1
-    xorg.libX11
-    xorg.libxcb
-    xorg.libXext
-    xorg.libXfixes
-    xorg.libXi
-    xorg.libXrandr
-    xorg.libXtst
+    libx11
+    libxcb
+    libxext
+    libxfixes
+    libxi
+    libxrandr
+    libxtst
   ];
 
   env = {
@@ -94,6 +107,8 @@ mkShell {
       libayatana-appindicator
       libGL
       vulkan-loader
+      # `gpu-tts`: the downloaded libwebgpu_dawn.so links libstdc++.
+      stdenv.cc.cc.lib
     ];
     GIO_EXTRA_MODULES = "${glib-networking}/lib/gio/modules";
   };

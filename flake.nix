@@ -12,13 +12,17 @@
     {
       packages.${system} = rec {
         zyris = pkgs.callPackage ./nix/package.nix { };
+        zyris-lite = pkgs.callPackage ./nix/package.nix { withoutSpeech = true; };
         default = zyris;
       };
 
       devShells.${system}.default = pkgs.callPackage ./nix/shell.nix { };
 
       # For a NixOS configuration: `nixpkgs.overlays = [ zyris.overlays.default ];`, then
-      # `environment.systemPackages = [ pkgs.zyris ];`.
-      overlays.default = final: prev: { zyris = final.callPackage ./nix/package.nix { }; };
+      # `environment.systemPackages = [ pkgs.zyris ];` (or `pkgs.zyris-lite`).
+      overlays.default = final: prev: {
+        zyris = final.callPackage ./nix/package.nix { };
+        zyris-lite = final.callPackage ./nix/package.nix { withoutSpeech = true; };
+      };
     };
 }
