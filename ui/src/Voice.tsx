@@ -18,7 +18,8 @@ import { PHONE, subscribeVoice, type VoiceEvent } from "./state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardHeader, CardTitle } from "@/components/ui/card";
+import { Info } from "@/components/ui/tooltip";
 import { Kbd } from "@/components/ui/kbd";
 import { Progress } from "@/components/ui/progress";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -406,8 +407,7 @@ function Section({
       <CardHeader className="items-center">
         <IconTile>{icon}</IconTile>
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <CardTitle>{title}</CardTitle>
-          {description && <CardDescription>{description}</CardDescription>}
+          <CardTitle info={description}>{title}</CardTitle>
         </div>
         {action}
       </CardHeader>
@@ -428,10 +428,13 @@ function Panel({ children, className }: { children: ReactNode; className?: strin
 }
 
 // A label above a control.
-function Field({ label, children }: { label: string; children: ReactNode }) {
+function Field({ label, info, children }: { label: string; info?: ReactNode; children: ReactNode }) {
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
-      <span className="text-[0.78125rem] text-muted-foreground">{label}</span>
+      <span className="flex items-center gap-1.5 text-[0.78125rem] text-muted-foreground">
+        {label}
+        {info && <Info>{info}</Info>}
+      </span>
       {children}
     </div>
   );
@@ -838,7 +841,13 @@ export function Voice() {
           </Panel>
 
           <Panel>
-            <span className="text-[0.78125rem] text-muted-foreground">Wake word</span>
+            <span className="flex items-center gap-1.5 text-[0.78125rem] text-muted-foreground">
+              Wake word
+              <Info>
+                Separate other spellings with a slash, such as Agent / 에이전트. Each take stops when you
+                stop speaking, or after {voice.wake.seconds} seconds.
+              </Info>
+            </span>
             {voice.wake.state.state === "notHere" ? (
               <Problem>{voice.wake.state.reason}</Problem>
             ) : (
@@ -851,7 +860,6 @@ export function Voice() {
                   onSave={(phrase) => act("wakePhrase", "set_wake_phrase", { phrase })}
                 />
                 {refused.wakePhrase && <Problem>{refused.wakePhrase}</Problem>}
-                <Note>Separate other spellings with a slash, such as Agent / 에이전트.</Note>
                 {voice.wake.state.state === "unreadable" && (
                   <Problem>The recordings could not be read. {voice.wake.state.reason}</Problem>
                 )}
@@ -883,9 +891,6 @@ export function Voice() {
                 </div>
                 {refused.wake && <Problem>{refused.wake}</Problem>}
                 {refused.wakeClear && <Problem>{refused.wakeClear}</Problem>}
-                {canHear && (
-                  <Note>Each take stops when you stop speaking, or after {voice.wake.seconds} seconds.</Note>
-                )}
               </>
             )}
           </Panel>
@@ -1131,7 +1136,10 @@ export function Voice() {
         )}
         {refused.model && <Problem>{refused.model}</Problem>}
         <Note>Deleting the one in use turns listening off.</Note>
-        <Field label="Language you speak">
+        <Field
+          label="Language you speak"
+          info="Detecting is right for speaking more than one language; choose one if short sentences come back in the wrong one."
+        >
           <Select
             value={voice.language ?? "auto"}
             disabled={isBusy("language")}
@@ -1151,7 +1159,6 @@ export function Voice() {
           </Select>
         </Field>
         {refused.language && <Problem>{refused.language}</Problem>}
-        <Note>Detecting is right for speaking more than one language; choose one if short sentences come back in the wrong one.</Note>
       </Section>
 
       {canHear && (

@@ -160,7 +160,8 @@ export function Conversation({ hidden, connected = true }: { hidden: boolean; co
           <Thread turns={turns} agentName={agentName ?? "Agent"} />
         )}
 
-        <div className="relative flex shrink-0 flex-col gap-2 px-6 pb-4.5 max-sm:px-3 max-sm:pb-3">
+        {/* Left room below 58rem for the settings button App.tsx puts in the corner. */}
+        <div className="relative flex shrink-0 flex-col gap-2 px-6 pb-4.5 max-[58rem]:pl-16 max-sm:px-3 max-sm:pb-3 max-sm:pl-15">
           <div className="mx-auto flex w-full max-w-[45rem] flex-col gap-2">
             <StatusLine
               phase={phase}

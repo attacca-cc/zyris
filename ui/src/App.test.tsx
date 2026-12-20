@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Both Tauri boundaries the app reaches through on startup. `listen` is the one under test here:
@@ -38,7 +38,7 @@ describe("App", () => {
     expect(names).toEqual(["core-event", "core-resync"]);
   });
 
-  it("offers the five screens once enrolled, opens on the conversation, and has no debug screen", async () => {
+  it("opens on the conversation, and the gear opens settings with its tabs on top", async () => {
     invoke.mockImplementation((command: string) => {
       if (command === "latest_event") return Promise.resolve({ kind: "connected", nodeId: "n1", nodeName: "desk-linux" });
       if (command === "conversation_sessions") return Promise.reject("not connected yet");
@@ -46,13 +46,16 @@ describe("App", () => {
     });
     render(<App />);
 
-    const nav = await screen.findByRole("navigation", { name: "Screens" });
+    fireEvent.click(await screen.findByRole("button", { name: "Settings" }));
+    const nav = await screen.findByRole("navigation", { name: "Settings" });
     const names = within(nav)
       .getAllByRole("button")
       .map((button) => button.textContent);
-    expect(names).toEqual(["Conversation", "Voice", "Tools", "MCP servers", "Settings"]);
-    expect(within(nav).getByRole("button", { name: "Conversation" }).getAttribute("aria-current")).toBe("page");
-    expect(nav.textContent).toMatch(/desk-linux/);
+    expect(names).toEqual(["General", "Voice", "MCP", "Tools"]);
+    expect(within(nav).getByRole("button", { name: "General" }).getAttribute("aria-current")).toBe("page");
+
+    fireEvent.click(screen.getByRole("button", { name: "Close settings" }));
+    expect(await screen.findByRole("button", { name: "Settings" })).toBeTruthy();
   });
 
   it("asks about a machine in a dialog over the screen that was showing", async () => {
@@ -68,6 +71,6 @@ describe("App", () => {
     const dialog = await screen.findByRole("dialog");
     expect(dialog.textContent).toMatch(/Approve “laptop”\?/);
     // The screen underneath is still there, not replaced.
-    expect(await screen.findByRole("navigation", { name: "Screens", hidden: true })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Settings", hidden: true })).toBeTruthy();
   });
 });

@@ -1,13 +1,10 @@
 import { useEffect, useReducer } from "react";
-import { Mcp } from "./Mcp";
+import { SettingsIcon } from "lucide-react";
 import { Onboarding } from "./Onboarding";
 import { PeerConfirm } from "./PeerConfirm";
-import { Settings } from "./Settings";
-import { Tools } from "./Tools";
-import { Voice } from "./Voice";
+import { SettingsView } from "./SettingsView";
 import { Conversation } from "./Conversation";
 import { UpdateNotice } from "./UpdateNotice";
-import { Sidebar } from "./components/Sidebar";
 import {
   fetchLatestEvent,
   fetchPendingPeer,
@@ -93,37 +90,33 @@ export function App() {
       </>
     );
   }
-  // The sidebar appears only once this machine is enrolled: before that there is nothing to
-  // navigate to, and offering a choice of screens to someone who has not authorized the computer
-  // yet is offering them a way to miss the one thing they have to do.
+  // Settings are offered only once this machine is enrolled: before that there is nothing to
+  // configure, and offering it is offering a way to miss the one thing they have to do.
   //
   // Named by what it is *not* — onboarding having already returned above, `starting` is the only
-  // screen left that is not a tab — so that adding a `Tab` cannot leave a screen the sidebar
-  // offers and this branch drops through, which would be the starting screen with no way back to
-  // anywhere. `pastEnrolment` in state.ts names the two it claims for the same reason.
+  // screen left that is not a tab — so that adding a `Tab` cannot drop through to the starting
+  // screen. `pastEnrolment` in state.ts names the two it claims for the same reason.
   if (state.screen !== "starting") {
+    const inSettings = state.screen !== "conversation";
     return (
-      <div className="flex h-full overflow-hidden max-sm:flex-col-reverse">
-        <Sidebar
-          screen={state.screen}
-          state={state}
-          onNavigate={(to) => dispatch({ kind: "navigate", to })}
-        />
-        {state.screen === "tools" && <Tools state={state} dispatch={dispatch} />}
-        {/* Only `state` in: what this screen lists is read through a command, and the one thing
-            it needs from the core is the news that a server changed — a death in particular, which
-            nobody clicked and which nothing else would bring to the screen. */}
-        {state.screen === "mcp" && <Mcp state={state} />}
-        {/* No props either, and for a second reason besides Settings': what the voice session
-            says arrives on its own Tauri event rather than through the core bus, because a
-            microphone is not something the node did about its connection to Attacca. */}
-        {state.screen === "voice" && <Voice />}
-        {/* Mounted for the life of the window and hidden when another screen is showing: the
-            turns live nowhere else, and what is said while another screen is open still counts. */}
-        <Conversation hidden={state.screen !== "conversation"} connected={state.connected} />
-        {/* Only `state` in, for the connection at its top: the rest is read off the machine
-            through a command, because nothing outside this screen needs the answer. */}
-        {state.screen === "settings" && <Settings state={state} />}
+      <div className="relative flex h-full overflow-hidden">
+        {/* Mounted for the life of the window and hidden while settings are open: the turns live
+            nowhere else, and what is said while settings are open still counts. */}
+        <Conversation hidden={inSettings} connected={state.connected} />
+        {state.screen !== "conversation" && (
+          <SettingsView state={state} section={state.screen} dispatch={dispatch} />
+        )}
+        {!inSettings && (
+          <button
+            type="button"
+            aria-label="Settings"
+            title="Settings"
+            onClick={() => dispatch({ kind: "navigate", to: "settings" })}
+            className="absolute bottom-4 left-4 inline-flex size-10 items-center justify-center rounded-full border bg-card text-muted-foreground shadow-md transition-colors outline-none hover:text-heading focus-visible:ring-[3px] focus-visible:ring-ring/40 max-sm:bottom-[max(0.75rem,env(safe-area-inset-bottom))] max-sm:left-3"
+          >
+            <SettingsIcon className="size-[1.125rem]" aria-hidden="true" />
+          </button>
+        )}
         {overlays}
       </div>
     );

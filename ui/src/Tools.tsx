@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { IconTile, Mono, Note, Problem } from "@/components/IconTile";
 import { Page, PageHeader } from "@/components/PageHeader";
@@ -464,14 +464,11 @@ export function Tools({ state, dispatch }: { state: State; dispatch: (action: Ac
             {state.paused ? <ShieldOffIcon /> : <ShieldCheckIcon />}
           </IconTile>
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <CardTitle>{state.paused ? "Paused" : "Agents can use this computer"}</CardTitle>
-            <CardDescription>
-              {state.paused
+            <CardTitle info={<>{state.paused
                 ? "No new commands or file access will be accepted."
                 : "They run commands and read and write files as you."}{" "}
               {/* The switch stops calls arriving; it does not reach into one already under way. */}
-              Pausing stops new calls only; anything already running finishes.
-            </CardDescription>
+              Pausing stops new calls only; anything already running finishes.</>}>{state.paused ? "Paused" : "Agents can use this computer"}</CardTitle>
           </div>
           <Button variant={state.paused ? "default" : "outline"} onClick={toggle}>
             {state.paused ? <PlayIcon /> : <PauseIcon />}
